@@ -27,6 +27,19 @@ python3 -m bookrelay serve --seed
 
 `--input` 可以读取由 `working_register.json` 的 `query` 对象另存的请求。`load` 接收登记、签发、恢复、词典、限制和观测 JSON。
 
+## 路段更正与凭单裁决
+
+站点更正路段读数后，用带 `correction_id` 的更正文档提交（同一文档重试/并发只生效一回）：
+
+```sh
+python3 -m bookrelay load corrections sample_data/pass_correction.json
+python3 -m bookrelay receipt first-look          # 回执附带 trip_review：proceed / suspend
+python3 -m bookrelay passes --actor reader      # 列出已签发凭单及逐单结论
+python3 -m bookrelay confirm confirm.json        # 结论为 suspend 时返回 409 pass_suspended
+```
+
+更正只进入独立台账，不改写旧单签发时的估时与依据；系统按原单约定的关站时刻和当前仍可核实的路段记录逐路线重算，只停用被更正触及且赶不上关站的凭单。`GET /api/relay/receipt` 回读、`GET /api/relay/passes` 列表与 `POST /api/relay/confirm`（及 `feedback` 的 `confirm_route` 种类）都按同一结论处理；管理接口为 `POST /api/admin/corrections`，需要 `SEARCH_OPERATOR_KEY`。字段与裁决规则见 [接口与运行数据](docs/SPEC.md) 的「路段更正与凭单裁决」。
+
 ## Compose
 
 ```sh

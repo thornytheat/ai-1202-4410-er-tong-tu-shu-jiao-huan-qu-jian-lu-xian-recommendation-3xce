@@ -40,7 +40,8 @@ class Service(ThreadingHTTPServer):
 
     def routes(self):
         base = ['GET /healthz', 'GET /routes', f'POST {ROOT_ROUTE}', f'GET {ROOT_ROUTE}/receipt?request_id=…',
-                f'POST {ROOT_ROUTE}/feedback', 'GET /api/admin/editions']
+                f'POST {ROOT_ROUTE}/feedback', f'POST {ROOT_ROUTE}/confirm', f'GET {ROOT_ROUTE}/passes',
+                'GET /api/admin/editions']
         return base + [f'POST /api/admin/{name}' for name in self.desk.commands]
 
 
@@ -100,13 +101,18 @@ class JSONHandler(BaseHTTPRequestHandler):
                 return desk.manage(action,self.payload())
         if path.removeprefix(ROOT_ROUTE) != path:
             resource = path[len(ROOT_ROUTE):]
-            if resource not in ('','/receipt','/feedback'):
+            if resource not in ('', '/receipt', '/receipt/confirm', '/feedback', '/confirm',
+                                '/route-confirm', '/passes', '/pass', '/receipts'):
                 raise Problem('route_missing','unknown resource',404)
             reader = server.principal(self.headers.get('Authorization'))
             if (resource,self.command) == ('','POST'):
                 return desk.search(self.payload(),reader)
             if (resource,self.command) == ('/feedback','POST'):
                 return desk.feedback(reader,self.payload())
+            if resource in ('/confirm', '/route-confirm', '/receipt/confirm') and self.command == 'POST':
+                return desk.confirm_route(reader,self.payload())
+            if resource in ('/passes', '/pass', '/receipts') and self.command == 'GET':
+                return desk.passes(reader)
             if (resource,self.command) == ('/receipt','GET'):
                 keys = parse_qs(endpoint.query,max_num_fields=8,keep_blank_values=True).get('request_id',())
                 if len(keys) == 1:

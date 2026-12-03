@@ -34,11 +34,17 @@ def parser():
     receipt = commands.add_parser('receipt', help='read a decision while its original editions remain valid')
     receipt.add_argument('request_id')
     receipt.add_argument('--actor', default='reader')
+    passes = commands.add_parser('passes', help='list issued pickup passes with correction verdicts')
+    passes.add_argument('--actor', default='reader')
+    confirm = commands.add_parser('confirm', help='confirm a route; suspended passes are rejected')
+    confirm.add_argument('input', type=Path)
+    confirm.add_argument('--actor', default='reader')
     feedback = commands.add_parser('feedback', help='record an action about a presented result')
     feedback.add_argument('input', type=Path)
     feedback.add_argument('--actor', default='reader')
     upload = commands.add_parser('load', help='apply a versioned operational document')
-    upload.add_argument('operation', choices=('stage', 'publish', 'restore', 'lexicon', 'restrictions', 'observations'))
+    upload.add_argument('operation', choices=('stage', 'publish', 'restore', 'lexicon', 'restrictions',
+                                              'observations', 'corrections'))
     upload.add_argument('input', type=Path)
     return root
 
@@ -73,6 +79,8 @@ def command(args):
         'seed':lambda: {'seeded':stage_initial(engine,load_scenario()),'editions':engine.editions()},
         'versions':engine.editions,
         'receipt':lambda: engine.receipt(args.actor,args.request_id),
+        'passes':lambda: engine.passes(args.actor),
+        'confirm':lambda: engine.confirm_route(args.actor,document(args.input)),
         'feedback':lambda:engine.feedback(args.actor,document(args.input)),
         'load':lambda:engine.manage(args.operation,document(args.input)),
     }

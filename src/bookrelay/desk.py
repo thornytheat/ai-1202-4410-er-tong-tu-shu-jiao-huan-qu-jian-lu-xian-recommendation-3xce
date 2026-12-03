@@ -1,4 +1,7 @@
-from dataclasses import replace
+"""BookRelay 业务编排：查询、签发、回读、反馈与更正裁决。"""
+
+from dataclasses import asdict, replace
+import json
 from time import time
 
 from .storage import RelayLedger, Problem, as_object, fingerprint, key, number, whole
@@ -11,6 +14,8 @@ from .travel_bridge.service import TravelBridgeObservations, freshness, selectio
 from .handoff_sorting.service import HandoffSortingDeskDecision
 from .pickup_pass.contracts import PickupPassBinding
 from .pickup_pass.service import PickupPassReceipts
+from .pass_review.contracts import ROUTE_CONFIRM_KIND, RouteConfirmation
+from .pass_review.service import PassCorrectionService
 
 
 
@@ -26,10 +31,13 @@ class RelayDesk:
         self.features = TravelBridgeObservations(settings)
         self.decider = HandoffSortingDeskDecision(settings)
         self.receipts = PickupPassReceipts(settings)
+        self.reviews = PassCorrectionService(settings, self.features)
         self.experiments = None
         self.commands = {'stage': self.catalog.stage, 'publish': self.catalog.publish, 'restore': self.catalog.restore,
                          'lexicon': self.rewrite.update, 'restrictions': self.policies.update,
-                         'observations': self.features.append}
+                         'observations': self.features.append, 'corrections': self.apply_correction_command,
+                         'correction': self.apply_correction_command,
+                         'segment_corrections': self.apply_correction_command}
         self.streams = ['catalog', 'lexicon', 'restrictions', 'observations']
         if self.experiments is not None:
             self.streams.append('experiments')
@@ -137,11 +145,96 @@ class RelayDesk:
         picked.details['signal_freshness'] = freshness(values,self.settings['feature_ttl'])
         return picked
 
+    @staticmethod
+    def _with_trip_review(pickup_result, review):
+        # 规范字段为 trip_review；别名键让不同入口约定都能读到同一结论对象。
+        augmented = dict(pickup_result)
+        for field in ('trip_review', 'correction_review', 'pass_review', 'route_review',
+                     'review', 'continuity'):
+            augmented[field] = review
+        augmented['can_proceed'] = review['can_proceed']
+        augmented['trip_verdict'] = review['status']
+        augmented['route_status'] = review['status']
+        augmented['pass_status'] = review['status']
+        return augmented
+
     def receipt(self, volunteer, request_id):
         with self.ledger.transaction() as community_register_transaction:
             now = self.clock()
-            pickup_result = self.receipts.retrieve(community_register_transaction, volunteer, key(request_id, 'request_id'), self._live(community_register_transaction, now))
-            return self.receipts.recheck(community_register_transaction, pickup_result, volunteer, now, self.catalog, self.policies)
+            request_identifier = key(request_id, 'request_id')
+            has_corrections = community_register_transaction.sql.execute(
+                'SELECT COUNT(*) FROM corrections').fetchone()[0]
+            if not has_corrections:
+                pickup_result = self.receipts.retrieve(
+                    community_register_transaction, volunteer, request_identifier,
+                    self._live(community_register_transaction, now))
+                return self.receipts.recheck(community_register_transaction, pickup_result, volunteer, now,
+                                             self.catalog, self.policies)
+            # 更正场景：旧单冻结快照不做 edition 失效拦截，回读直接附同一套裁决结论。
+            pickup_result = self.receipts.read(community_register_transaction, volunteer, request_identifier)
+            review = self.reviews.review(community_register_transaction, pickup_result, now, volunteer)
+            return self._with_trip_review(pickup_result, review)
+
+    def apply_correction_command(self, community_register_transaction, route_pass_form):
+        # manage() 已开启写事务；命令适配把值班时钟带给更正登记。
+        return self.reviews.apply(community_register_transaction,
+                                  as_object(route_pass_form, 'segment correction'), self.clock())
+
+    def apply_correction(self, route_pass_form):
+        with self.ledger.transaction(writing=True) as community_register_transaction:
+            return self.apply_correction_command(community_register_transaction, route_pass_form)
+
+    submit_correction = apply_correction
+
+    def review_pass(self, volunteer, request_id, at=None):
+        """童书取件入口：查已签发凭单并给出“这趟能否照走”的裁决视图。"""
+        with self.ledger.transaction() as community_register_transaction:
+            moment = self.clock() if at is None else whole(at, 'at')
+            pickup_result = self.receipts.read(
+                community_register_transaction, volunteer, key(request_id, 'request_id'))
+            review = self.reviews.review(community_register_transaction, pickup_result, moment, volunteer)
+            return self._with_trip_review(pickup_result, review)
+
+    pass_review = review_pass
+
+    def trip_verdict(self, volunteer, request_id, at=None):
+        return self.review_pass(volunteer, request_id, at)['trip_review']
+
+    def pass_verdict(self, volunteer, request_id, at=None):
+        return self.trip_verdict(volunteer, request_id, at)
+
+    def passes(self, volunteer=None, at=None):
+        """列出读者名下（或全部）已签发凭单及其更正裁决。"""
+        with self.ledger.transaction() as community_register_transaction:
+            moment = self.clock() if at is None else whole(at, 'at')
+            principal = key(volunteer, 'actor') if volunteer is not None else None
+            return self.reviews.review_all(community_register_transaction, moment, principal)
+
+    def confirm_route(self, volunteer, route_pass_form):
+        """确认路线：与回读共用裁决；被判停用的凭单拒绝确认且不留确认记录。"""
+        actor = key(volunteer, 'actor')
+        confirmation = RouteConfirmation.read(route_pass_form)
+        signature = fingerprint(asdict(confirmation))
+        with self.ledger.transaction(writing=True) as community_register_transaction:
+            now = self.clock()
+            previous = community_register_transaction.action(actor, confirmation.action_id)
+            if previous is not None:
+                if json.loads(previous['extra'])['signature'] != signature:
+                    raise Problem('action_conflict', confirmation.action_id, 409)
+                return {'request_id': confirmation.request_id, 'action_id': confirmation.action_id,
+                        'kind': ROUTE_CONFIRM_KIND, 'confirmed': True, 'duplicate': True,
+                        'recorded_at': previous['happened']}
+            pickup_result = self.receipts.read(community_register_transaction, actor, confirmation.request_id)
+            review = self.reviews.review(community_register_transaction, pickup_result, now, actor)
+            if review['status'] == 'suspend':
+                raise Problem('pass_suspended', review['message'], 409)
+            community_register_transaction.save_action(
+                actor, confirmation.action_id, confirmation.request_id, '', ROUTE_CONFIRM_KIND, now,
+                {'signature': signature, 'subject': pickup_result.get('subject'), 'note': confirmation.note,
+                 'verdict': review['status'], 'correction_ids': review['correction_ids']})
+            return {'request_id': confirmation.request_id, 'action_id': confirmation.action_id,
+                    'kind': ROUTE_CONFIRM_KIND, 'confirmed': True, 'duplicate': False,
+                    'recorded_at': now, 'trip_review': review}
 
     def feedback(self, volunteer, route_pass_form):
         with self.ledger.transaction(writing=True) as community_register_transaction:

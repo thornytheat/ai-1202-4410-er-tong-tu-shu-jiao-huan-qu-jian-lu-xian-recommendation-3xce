@@ -85,6 +85,13 @@ CREATE TABLE IF NOT EXISTS actions (
     PRIMARY KEY(principal, action_id)
 );
 CREATE INDEX IF NOT EXISTS actions_item ON actions(item_id, kind, happened);
+CREATE TABLE IF NOT EXISTS corrections (
+    correction_id TEXT PRIMARY KEY,
+    signature TEXT NOT NULL,
+    document TEXT NOT NULL,
+    happened INTEGER NOT NULL,
+    result TEXT NOT NULL
+);
 '''
 
 
@@ -204,3 +211,24 @@ class RelayJournal:
     def save_action(self, volunteer_principal, action_id, request_id, item_id, kind, happened, extra):
         saved = (volunteer_principal,action_id,request_id,item_id,kind,happened,encoded(extra))
         self.sql.execute('INSERT INTO actions SELECT ?,?,?,?,?,?,?',saved)
+
+    def correction(self, correction_id):
+        community_register_row = self.sql.execute('SELECT * FROM corrections WHERE correction_id=?',
+                                                 (correction_id,)).fetchone()
+        return dict(community_register_row) if community_register_row is not None else None
+
+    def corrections(self):
+        return tuple(dict(row) for row in self.sql.execute(
+            'SELECT * FROM corrections ORDER BY happened ASC, rowid ASC'))
+
+    def save_correction(self, correction_id, signature, document, happened, result):
+        self.sql.execute('INSERT INTO corrections(correction_id,signature,document,happened,result) '
+                         'VALUES (?,?,?,?,?)', (correction_id, signature, document, happened, result))
+
+    def receipt_rows(self, volunteer_principal=None):
+        if volunteer_principal is None:
+            rows = self.sql.execute('SELECT principal,request_id,request_digest,result FROM receipts ORDER BY rowid')
+        else:
+            rows = self.sql.execute('SELECT principal,request_id,request_digest,result FROM receipts '
+                                    'WHERE principal=? ORDER BY rowid', (volunteer_principal,))
+        return tuple(dict(row) for row in rows)

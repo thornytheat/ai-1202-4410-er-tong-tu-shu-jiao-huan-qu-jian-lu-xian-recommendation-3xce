@@ -1,0 +1,17 @@
+{
+  "correction_id": "sample-north-reading-fix",
+  "effective_at": 1780000500,
+  "reason": "北侧背街便道雨后绕行，站点复核更正 relay-north 路段读数",
+  "rows": [
+    {
+      "identifier": "relay-north",
+      "field": "travel_seconds",
+      "sampled": 1780000480,
+      "received": 1780000490,
+      "schema": 2,
+      "unit": "s",
+      "value": 900.0,
+      "origin": "registered"
+    }
+  ]
+}

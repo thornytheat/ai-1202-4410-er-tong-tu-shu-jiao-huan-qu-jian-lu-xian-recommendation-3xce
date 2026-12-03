@@ -13,6 +13,7 @@
 | M5 特征兼容 | 按采样和到达双时点读取路段秒数，并提供明确的目录兜底。 | observations | `src/bookrelay/travel_bridge/contracts.py` `src/bookrelay/travel_bridge/history.py` `src/bookrelay/travel_bridge/service.py` | `tests/test_travel_bridge.py` |
 | M6 业务裁决 | 按照目录、匹配证据和实测信号编排有路段观测或可解释兜底的取件路线。 | relay | `src/bookrelay/handoff_sorting/contracts.py` `src/bookrelay/handoff_sorting/selection.py` `src/bookrelay/handoff_sorting/service.py` | `tests/test_handoff_sorting.py` |
 | M7 签发和回读 | 生成有路段观测或可解释兜底的取件路线的可追溯摘要，根据实时生效版本校验反馈与回读。 | receipt、feedback | `src/bookrelay/pickup_pass/contracts.py` `src/bookrelay/pickup_pass/audit.py` `src/bookrelay/pickup_pass/service.py` | `tests/test_pickup_pass.py` |
+| M8 更正裁决 | 站点更正路段读数，按原单冻结约定与仍可核实的路段记录逐单裁决停用/照走，回读与路线确认共用结论。 | corrections、receipt、passes、confirm | `src/bookrelay/pass_review/contracts.py` `src/bookrelay/pass_review/engine.py` `src/bookrelay/pass_review/service.py` `src/bookrelay/storage.py` | `tests/test_pass_correction_review.py` |
 
 ## 边界与回归验证
 
@@ -28,5 +29,8 @@
 | TRAP-50 | 两个通道原始分数尺度不同 | 原始分值较大的路线盖过其他候选 | 按名次融合并用固定输入对账 | `src/bookrelay/walking_recall/matching.py` | `tests/test_walking_recall.py::TestRecall::test_reciprocal_rank_resists_raw_score_scale` |
 | TRAP-53 | 无关的长查询和当前请求混跑 | 跨请求状态影响当前分数 | 每个查询用自己的词集合与上下文 | `src/bookrelay/walking_recall/service.py` | `tests/test_walking_recall.py::TestRecall::test_prior_query_does_not_change_scores_for_current_request` |
 | TRAP-54 | 更新词典、目录或权限后继续使用旧回执 | 新版本仍返回旧候选或旧证据 | 为索引键和回执绑定上游版本 | `src/bookrelay/pickup_pass/audit.py` | `tests/test_pickup_pass.py::TestReceipt::test_stale_receipt_rejected_even_on_repeat` |
+| TRAP-55 | 同一份更正并发重试 | 重试各生效一次或跨进程同文被误判冲突 | `correction_id` 主键 + `BEGIN IMMEDIATE` 串行，去重签名只取提交原文 | `src/bookrelay/pass_review/service.py` | `tests/test_pass_correction_review.py::TestPassCorrectionAdjudication::test_same_correction_concurrent_retries_take_effect_once` |
+| TRAP-56 | 迟到更正改写旧单估时与依据 | 直接覆写 receipts 或用新数据重算替换旧回执 | 更正独立台账，裁决只读冻结快照，签发估时/信号依据原样回显 | `src/bookrelay/pass_review/engine.py` | `tests/test_pass_correction_review.py::TestPassCorrectionAdjudication::test_correction_selectively_suspends_only_touched_broken_pass` |
+| TRAP-57 | 更正涉及已签发路线 | 整批停用让预约者白跑，或无条件放行赶不上关站 | 逐凭单逐路线重算半开关站余量，只停用被触及且超时的凭单；回读与确认共用裁决 | `src/bookrelay/pass_review/engine.py` `src/bookrelay/desk.py` | `tests/test_pass_correction_review.py::TestCorrectionHttpEntry::test_http_readback_confirm_passes_and_admin_idempotency` |
 
 版本、金额和数量均以响应中的来源数据复核。单候选倒排分数与解析式对账，放大一路分数后名次融合结果须保持稳定。
