@@ -1,0 +1,242 @@
+{
+  "catalog": {
+    "draft": "late-feed",
+    "expected_generation": 1,
+    "changes": [
+      {
+        "operation": "upsert",
+        "sequence": 2,
+        "identifier": "relay-new",
+        "title": "童书交换南侧交接架",
+        "detail": "新开南侧交接点接收志愿者临时托管。",
+        "source": "登记点5",
+        "district": "南区",
+        "category": "handoff",
+        "partner": "southern",
+        "tags": [
+          "童书交换",
+          "亲子阅读"
+        ],
+        "audience": [
+          "public"
+        ],
+        "opens": 1780000048,
+        "closes": 2051193840,
+        "capacity": 8,
+        "bag_count": 2.0,
+        "fallback": 420,
+        "quality": 0.95,
+        "flags": []
+      },
+      {
+        "identifier": "relay-training",
+        "operation": "withdraw",
+        "sequence": 2
+      },
+      {
+        "operation": "upsert",
+        "sequence": 0,
+        "identifier": "relay-west",
+        "title": "童书交换南侧取书箱",
+        "detail": "由南门进入储书点，路线依赖坡道路况。",
+        "source": "登记点3",
+        "district": "北区",
+        "category": "pickup",
+        "partner": "southern",
+        "tags": [
+          "童书交换",
+          "亲子阅读"
+        ],
+        "audience": [
+          "public"
+        ],
+        "opens": 1780000024,
+        "closes": 2051193720,
+        "capacity": 5,
+        "bag_count": 2.0,
+        "fallback": 420,
+        "quality": 0.76,
+        "flags": []
+      },
+      {
+        "operation": "upsert",
+        "sequence": 2,
+        "identifier": "relay-west",
+        "title": "童书交换南侧取书箱",
+        "detail": "由南门进入储书点，路线依赖坡道路况。",
+        "source": "登记点3",
+        "district": "北区",
+        "category": "pickup",
+        "partner": "southern",
+        "tags": [
+          "童书交换",
+          "亲子阅读"
+        ],
+        "audience": [
+          "public"
+        ],
+        "opens": 1780000024,
+        "closes": 2051193720,
+        "capacity": 8,
+        "bag_count": 2.0,
+        "fallback": 420,
+        "quality": 0.76,
+        "flags": []
+      },
+      {
+        "operation": "upsert",
+        "sequence": 2,
+        "identifier": "relay-west",
+        "title": "童书交换南侧取书箱",
+        "detail": "由南门进入储书点，路线依赖坡道路况。",
+        "source": "登记点3",
+        "district": "北区",
+        "category": "pickup",
+        "partner": "southern",
+        "tags": [
+          "童书交换",
+          "亲子阅读"
+        ],
+        "audience": [
+          "public"
+        ],
+        "opens": 1780000024,
+        "closes": 2051193720,
+        "capacity": 9,
+        "bag_count": 2.0,
+        "fallback": 420,
+        "quality": 0.76,
+        "flags": []
+      },
+      {
+        "operation": "upsert",
+        "sequence": 2,
+        "identifier": "relay-empty",
+        "title": "童书交换北侧交接架",
+        "detail": "班次交接在社区志愿室，需在值班结束前抵达。",
+        "source": "登记点2",
+        "district": "中区",
+        "category": "handoff",
+        "partner": "northern",
+        "tags": [
+          "童书交换",
+          "亲子阅读"
+        ],
+        "audience": [
+          "public"
+        ],
+        "opens": 1780000012,
+        "closes": 1780000000,
+        "capacity": 7,
+        "bag_count": 2.0,
+        "fallback": 420,
+        "quality": 0.83,
+        "flags": []
+      }
+    ]
+  },
+  "publication": {
+    "draft": "late-feed",
+    "effective_at": 1780000600
+  },
+  "lexicon": {
+    "expected_generation": 1,
+    "effective_at": 1780000600,
+    "entries": [
+      {
+        "source": "童书接力",
+        "target": "",
+        "priority": 40
+      },
+      {
+        "source": "童书接力",
+        "target": "童书交换",
+        "priority": 23
+      },
+      {
+        "source": "亲子阅读",
+        "target": "童书交换",
+        "priority": 12
+      }
+    ]
+  },
+  "policy": {
+    "expected_generation": 1,
+    "effective_at": 1780000600,
+    "rules": [
+      {
+        "kind": "suspend",
+        "selector": "identifier",
+        "subject": "relay-training",
+        "opens": 1780000600,
+        "closes": 2051193600,
+        "reason": "relay_barrier_reported"
+      }
+    ]
+  },
+  "observations": {
+    "expected_generation": 1,
+    "effective_at": 1780000600,
+    "rows": [
+      {
+        "identifier": "relay-new",
+        "field": "travel_seconds",
+        "sampled": 1780000590,
+        "received": 1780000615,
+        "schema": 2,
+        "unit": "s",
+        "value": 340,
+        "origin": "registered"
+      },
+      {
+        "identifier": "relay-central",
+        "field": "travel_seconds",
+        "sampled": 1780000598,
+        "received": 1780000623,
+        "schema": 4,
+        "unit": "min",
+        "value": 0,
+        "origin": "registered"
+      },
+      {
+        "identifier": "relay-west",
+        "field": "travel_seconds",
+        "sampled": 1780000900,
+        "received": 1780000925,
+        "schema": 2,
+        "unit": "s",
+        "value": 0,
+        "origin": "registered"
+      },
+      {
+        "identifier": "relay-west",
+        "field": "travel_seconds",
+        "sampled": 1780000612,
+        "received": 1780000608,
+        "schema": 2,
+        "unit": "s",
+        "value": 20,
+        "origin": "registered"
+      },
+      {
+        "identifier": "relay-west",
+        "field": "unmapped_metric",
+        "sampled": 1780000240,
+        "received": 1780000265,
+        "schema": 2,
+        "unit": "s",
+        "value": 1,
+        "origin": "registered"
+      }
+    ]
+  },
+  "query": {
+    "request_id": "after-feed",
+    "subject": "sample-reader",
+    "text": "童书接力",
+    "at": 1780000680,
+    "amount": 2,
+    "bag_count": 2.0,
+    "limit": 4
+  }
+}
